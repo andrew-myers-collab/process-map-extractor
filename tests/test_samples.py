@@ -25,7 +25,15 @@ class SampleTests(unittest.TestCase):
 
     def test_committed_samples_match_generator(self):
         for name in ("good_flow.vsdx", "flawed_flow.vsdx", "bad.vsdx"):
-            self.assertEqual((ROOT / "samples" / name).read_bytes(), (self.dir / name).read_bytes(), name)
+            old, new = ROOT / "samples" / name, self.dir / name
+            if name == "bad.vsdx":
+                self.assertEqual(old.read_bytes(), new.read_bytes())
+                continue
+            # Compare members, not raw bytes: deflate output differs between zlib builds.
+            with zipfile.ZipFile(old) as a, zipfile.ZipFile(new) as b:
+                self.assertEqual(a.namelist(), b.namelist(), name)
+                for member in a.namelist():
+                    self.assertEqual(a.read(member), b.read(member), f"{name}:{member}")
 
     def test_demo_mermaid_counts(self):
         code, out, _ = run("mermaid", self.dir / "good_flow.vsdx")
