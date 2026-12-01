@@ -1,5 +1,7 @@
 # process-map-extractor
 
+[![ci](https://github.com/andrew-myers-collab/process-map-extractor/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-myers-collab/process-map-extractor/actions/workflows/ci.yml)
+
 Process maps drawn in Visio are locked inside files that nobody can query or diff. This tool opens a `.vsdx` file (a zip of XML parts), reads the shapes and connectors, and exports the graph as JSON and as a Mermaid flowchart. It also checks the drawing for common mistakes: dangling connectors, orphan shapes, and decisions with one exit. It uses only the Python standard library.
 
 ## Quick start
