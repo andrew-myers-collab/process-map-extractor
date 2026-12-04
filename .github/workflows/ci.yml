@@ -34,3 +34,5 @@ jobs:
           echo "$out"
           test "$code" = 1
           echo "$out" | grep -q "7 findings"
+      - name: Demo v2 (kind map, nested groups, off-page links, shape data)
+        run: python tools/gen_samples.py --demo-v2
