@@ -122,3 +122,7 @@ The sample files were written by script (`tools/gen_samples.py`), not drawn in V
 - Mermaid flowchart syntax documentation.
 
 MIT licensed. See `LICENSE`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
