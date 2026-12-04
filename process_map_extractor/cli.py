@@ -4,7 +4,8 @@ import json
 import sys
 
 from .checks import check_graph
-from .graph import load_graph
+from .graph import Options, load_graph
+from .kinds import KindError, load_rules
 from .mermaid import render
 from .package import VsdxError
 
@@ -44,6 +45,15 @@ def build_parser():
     chk = sub.add_parser("check", help="check for drawing mistakes")
     for p in (ext, mer, chk):
         p.add_argument("file")
+        p.add_argument("--kinds", metavar="FILE.json", help="user map from master name to node kind")
+        p.add_argument("--group-depth", type=int, default=1, metavar="N",
+                       help="scan groups down to N levels (1 to 16, default 1)")
+        p.add_argument("--attach", choices=["outer", "nearest-text"], default="outer",
+                       help="where a connector to a group child points (default outer)")
+        p.add_argument("--links", action="store_true",
+                       help="pair off-page references across pages")
+    ext.add_argument("--data", action="store_true",
+                     help="add shape data and hyperlinks to each node")
     for p in (ext, mer):
         p.add_argument("--page", help="page name or 1-based index")
         p.add_argument("--out", help="output file (default: stdout)")
@@ -51,8 +61,8 @@ def build_parser():
     return parser
 
 
-def run_check(graph):
-    findings = check_graph(graph)
+def run_check(graph, links=False):
+    findings = check_graph(graph, links)
     for f in findings:
         print(f"{f.page} {f.id} {f.message}")
     print(f"{len(findings)} findings")
@@ -64,10 +74,16 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
+    if not 1 <= args.group_depth <= 16:
+        print("group depth must be from 1 to 16", file=sys.stderr)
+        return 2
     try:
-        graph = load_graph(args.file)
+        rules = load_rules(args.kinds) if args.kinds else ()
+        options = Options(rules, args.group_depth, args.attach, args.links,
+                          getattr(args, "data", False))
+        graph = load_graph(args.file, options)
         if args.cmd == "check":
-            return run_check(graph)
+            return run_check(graph, args.links)
         if args.cmd == "extract":
             if args.page is not None:
                 graph["pages"] = [pick_page(graph["pages"], args.page)]
@@ -75,7 +91,7 @@ def main(argv=None):
         else:
             page = pick_page(graph["pages"], args.page)
             write_out(render(page, args.direction), args.out)
-    except (VsdxError, PageNotFound) as exc:
+    except (VsdxError, PageNotFound, KindError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except OSError as exc:

@@ -35,6 +35,7 @@ class Package:
     document_part: str
     pages_part: str
     masters: dict = field(default_factory=dict)  # master id -> name
+    master_names: dict = field(default_factory=dict)  # master id -> (NameU, Name)
     pages: list = field(default_factory=list)
 
 
@@ -122,7 +123,9 @@ def open_package(path):
         masters_part = next((t for _, typ, t in doc_rels if typ == MASTERS_TYPE), None)
         pkg = Package(path_name(path), doc, pages_part)
         if masters_part and masters_part in zf.namelist():
-            pkg.masters = read_masters(read_xml(zf, masters_part))
+            masters_root = read_xml(zf, masters_part)
+            pkg.masters = read_masters(masters_root)
+            pkg.master_names = read_master_names(masters_root)
         pkg.pages = read_pages(zf, pages_part)
     return pkg
 
@@ -138,6 +141,15 @@ def read_masters(root):
         if m.get("ID") is not None:
             out[m.get("ID")] = name
     return out
+
+
+def read_master_names(root):
+    """Return master id -> (NameU, Name). Both are kept for user kind rules."""
+    return {
+        m.get("ID"): (m.get("NameU") or "", m.get("Name") or "")
+        for m in children(root, "Master")
+        if m.get("ID") is not None
+    }
 
 
 def read_pages(zf, pages_part):

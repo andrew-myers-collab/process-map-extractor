@@ -1,12 +1,14 @@
-"""Checks for common drawing mistakes (MAP001 to MAP007)."""
+"""Checks for common drawing mistakes (MAP001 to MAP008)."""
 from collections import defaultdict, namedtuple
 
 from .graph import sort_key
+from .links import partner_counts
 
 Finding = namedtuple("Finding", "page id message")
 
 
-def check_page(page):
+def check_page(page, partners=None):
+    """partners: page name and shape id -> partner count. Set only with --links."""
     nodes, edges, name = page["nodes"], page["edges"], page["name"]
     found = []
 
@@ -43,8 +45,11 @@ def check_page(page):
     for n in nodes:
         if n["kind"] == "decision" and len(outgoing[n["id"]]) < 2:
             add("MAP004", n["id"], f"decision has {len(outgoing[n['id']])} exit(s), needs 2 or more")
+    def linked(n):
+        return partners is not None and partners[(name, n["id"])] > 0
+
     for n in nodes:
-        if n["kind"] != "terminator" and n["id"] not in has_in | has_out:
+        if n["kind"] != "terminator" and n["id"] not in has_in | has_out and not linked(n):
             add("MAP005", n["id"], "node has no connectors")
     ids = [n["id"] for n in nodes]
     if not any(n["kind"] == "terminator" for n in nodes):
@@ -57,13 +62,23 @@ def check_page(page):
             for e in exits:
                 if not e["label"].strip():
                     add("MAP007", e["id"], f"exit of decision {n['id']} has no label")
+    if partners is not None:
+        for n in nodes:
+            count = partners[(name, n["id"])]
+            if n["kind"] == "offpage" and count != 1:
+                what = "no partner" if count == 0 else f"{count} partners"
+                add("MAP008", n["id"], f"off-page reference has {what}")
     found.sort(key=lambda f: (f.message[:6], sort_key(f.id)))
     return found
 
 
-def check_graph(graph):
-    """Return a list of findings for all pages, in page order."""
+def check_graph(graph, links=False):
+    """Return a list of findings for all pages, in page order.
+
+    links: also run MAP008. The graph needs a "links" key (load it with links on).
+    """
+    partners = partner_counts(graph.get("links", [])) if links else None
     out = []
     for page in graph["pages"]:
-        out.extend(check_page(page))
+        out.extend(check_page(page, partners))
     return out
